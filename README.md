@@ -1,8 +1,8 @@
 # gamefs
 
-Alpine container that shares `/shared` two ways:
+Alpine container that shares games in `/shared` two ways:
 
-- **SSH/SFTP on port 2222** (use it with sshfs). `admin` can read and write. `std` can only read.
+- **SSH/SFTP on port 2222** (use it with sshfs). `admin` reads and writes, `std` only reads.
 - **NFSv4 on port 2049**, read-only. Every client is mapped to `std`.
 
 Logins use SSH keys only.
@@ -30,30 +30,40 @@ docker run -d --name gamefs --privileged \
   -p 2222:2222 -p 2049:2049 -v ./data:/shared gamefs
 ```
 
-`--cap-add SYS_ADMIN` instead of `--privileged` should also work (not tested yet).
+Then add your SSH key and mount: see the docs.
 
-## Add your SSH key
+## Docs
 
-```
-docker exec -i gamefs sh -c 'cat > /home/admin/.ssh/authorized_keys' < ~/.ssh/id_ed25519.pub
-```
-
-Use `/home/std/...` for the read-only user.
-
-## Mount
-
-```
-sshfs -p 2222 admin@HOST:/shared ~/mnt          # read-write
-sshfs -p 2222 std@HOST: ~/mnt                   # read-only
-sudo mount -t nfs4 HOST:/ ~/mnt                 # read-only NFS
-```
+- [docs/sshfs.md](docs/sshfs.md): users, keys, mounting with sshfs.
+- [docs/nfs.md](docs/nfs.md): privileges, `ALLOWED_IP`, mounting with NFS.
+- [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md).
 
 ## Options
 
-| Variable | Meaning |
-|---|---|
-| `ALLOWED_IP` | NFS clients (IPs, CIDRs or hostnames, space-separated). Required with NFS. Use `*` to allow everyone. |
-| `NFS_ENABLED` | `1` (default) or `0` for SSH only. |
-| `ADMIN_PASSWORD` / `ADMIN_PASSWORD_FILE` | Admin password, used only for `sudo`. Without one, admin has no sudo. |
+Environment variables (at run time):
 
-Build args: `ADMIN_NAME`, `ADMIN_UID`, `ADMIN_GID`, `USER_NAME`, `PUID`, `PGID`.
+| Variable | Default | Meaning |
+|---|---|---|
+| `NFS_ENABLED` | `1` | `1` runs the NFS server (needs `--privileged`), `0` for SSH only. |
+| `ALLOWED_IP` | none | NFS clients (IPs, CIDRs or hostnames, space-separated). Required with NFS. `*` allows everyone. |
+| `ADMIN_PASSWORD` | none | Admin password, used only for `sudo`. Without one, admin has no sudo. |
+| `ADMIN_PASSWORD_FILE` | none | Same, read from a file (e.g. a Docker secret). Wins over `ADMIN_PASSWORD`. |
+
+Build args (`docker build --build-arg NAME=value`):
+
+| Arg | Default | Meaning |
+|---|---|---|
+| `ADMIN_NAME` | `admin` | Admin user name. |
+| `ADMIN_UID` | `1001` | Admin user id (owns `/shared`). |
+| `ADMIN_GID` | `1001` | Admin group id. |
+| `USER_NAME` | `std` | Read-only user name (also the NFS identity). |
+| `PUID` | `1000` | Read-only user id. |
+| `PGID` | `100` | Read-only user group id. |
+
+## Test
+
+```
+docker build -t gamefs . && test/smoke.sh
+```
+
+Checks the SSH side without privileges; NFS is not covered.
