@@ -1,7 +1,13 @@
 FROM alpine:3.25
 
+# Fail a RUN if any command of a pipe fails (busybox ash supports pipefail).
+SHELL ["/bin/ash", "-o", "pipefail", "-c"]
+
 # Only what is used: the SSH server (with its built-in SFTP), ssh-keygen for
 # host keys, the NFS server, bash for the entrypoint and admin shell, sudo.
+# Packages are not version-pinned: the alpine:3.25 branch only gets security
+# fixes, and exact apk versions are removed from the mirrors when updated.
+# hadolint ignore=DL3018
 RUN apk add --no-cache \
     openssh-server \
     openssh-keygen \
