@@ -1,0 +1,7 @@
+# Local share used by the README examples (-v ./data:/shared)
+data/
+
+# Editor files
+.vscode/
+.idea/
+*.sw?
