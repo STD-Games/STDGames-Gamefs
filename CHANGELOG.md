@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `LICENSE`: the project is free software under the GNU GPL v3 (`GPL-3.0-only`).
 - `test/smoke.sh`: SSH-only smoke test (key login, admin write, `std`
   read-only SFTP and no shell, no password login, NFS refused without
   `ALLOWED_IP`). Needs no privileges.

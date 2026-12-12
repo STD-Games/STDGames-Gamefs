@@ -67,3 +67,7 @@ docker build -t gamefs . && test/smoke.sh
 ```
 
 Checks the SSH side without privileges; NFS is not covered.
+
+## License
+
+GPL-3.0-only. See [LICENSE](LICENSE).
