@@ -56,7 +56,7 @@ RUN sed -i \
     mkdir -p /etc/ssh/hostkeys && chmod 700 /etc/ssh/hostkeys
 
 # User names for the entrypoint (build args are not visible at run time).
-RUN printf 'ADMIN_NAME=%s\nUSER_NAME=%s\n' "${ADMIN_NAME}" "${USER_NAME}" > /etc/nfstest.env
+RUN printf 'ADMIN_NAME=%s\nUSER_NAME=%s\n' "${ADMIN_NAME}" "${USER_NAME}" > /etc/gamefs.env
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod 755 /entrypoint.sh

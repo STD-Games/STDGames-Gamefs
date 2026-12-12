@@ -1,4 +1,4 @@
-# nfstest
+# gamefs
 
 Alpine container that shares `/shared` two ways:
 
@@ -10,7 +10,7 @@ Logins use SSH keys only.
 ## Build
 
 ```
-docker build -t nfstest .
+docker build -t gamefs .
 ```
 
 ## Run
@@ -18,16 +18,16 @@ docker build -t nfstest .
 SSH/sshfs only (no special rights needed):
 
 ```
-docker run -d --name nfstest -e NFS_ENABLED=0 \
-  -p 2222:2222 -v ./data:/shared nfstest
+docker run -d --name gamefs -e NFS_ENABLED=0 \
+  -p 2222:2222 -v ./data:/shared gamefs
 ```
 
 With NFS (the host needs the `nfsd` module: `sudo modprobe nfsd`):
 
 ```
-docker run -d --name nfstest --privileged \
+docker run -d --name gamefs --privileged \
   -e ALLOWED_IP=192.168.1.0/24 \
-  -p 2222:2222 -p 2049:2049 -v ./data:/shared nfstest
+  -p 2222:2222 -p 2049:2049 -v ./data:/shared gamefs
 ```
 
 `--cap-add SYS_ADMIN` instead of `--privileged` should also work (not tested yet).
@@ -35,7 +35,7 @@ docker run -d --name nfstest --privileged \
 ## Add your SSH key
 
 ```
-docker exec -i nfstest sh -c 'cat > /home/admin/.ssh/authorized_keys' < ~/.ssh/id_ed25519.pub
+docker exec -i gamefs sh -c 'cat > /home/admin/.ssh/authorized_keys' < ~/.ssh/id_ed25519.pub
 ```
 
 Use `/home/std/...` for the read-only user.

@@ -17,7 +17,7 @@ log() { echo "[entrypoint] $*"; }
 die() { echo "[entrypoint] ERROR: $*" >&2; exit 1; }
 
 # shellcheck source=/dev/null
-source /etc/nfstest.env   # ADMIN_NAME, USER_NAME (set at build time)
+source /etc/gamefs.env   # ADMIN_NAME, USER_NAME (set at build time)
 
 SHARED_DIR=/shared
 NFS_ENABLED="${NFS_ENABLED:-1}"
