@@ -60,9 +60,10 @@ printf '%s:*\n' "$USER_NAME" | chpasswd -e >/dev/null 2>&1 ||
 for user in "$ADMIN_NAME" "$USER_NAME"; do
     keys="/home/$user/.ssh/authorized_keys"
     if [ -f "$keys" ]; then
-        chown "$user:$(id -gn "$user")" "$keys" 2>/dev/null &&
-        chmod 600 "$keys" 2>/dev/null ||
-        log "WARNING: could not fix permissions of $keys (read-only mount?)"
+        if ! { chown "$user:$(id -gn "$user")" "$keys" 2>/dev/null &&
+               chmod 600 "$keys" 2>/dev/null; }; then
+            log "WARNING: could not fix permissions of $keys (read-only mount?)"
+        fi
     else
         log "no $keys: $user cannot log in over SSH"
     fi
@@ -121,6 +122,8 @@ esac
 # --- Run -----------------------------------------------------------------
 
 sshd_pid=""
+# Called by the trap below.
+# shellcheck disable=SC2329
 shutdown() {
     log "stopping"
     [ -n "$sshd_pid" ] && kill -TERM "$sshd_pid" 2>/dev/null || true
