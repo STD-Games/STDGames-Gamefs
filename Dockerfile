@@ -26,8 +26,8 @@ RUN addgroup -g "${ADMIN_GID}" "${ADMIN_NAME}" && \
     echo "${ADMIN_NAME} ALL=(ALL) ALL" > "/etc/sudoers.d/${ADMIN_NAME}" && \
     chmod 0440 "/etc/sudoers.d/${ADMIN_NAME}"
 
-# Restricted user: no shell, read-only SFTP, and the identity NFS clients
-# are mapped to.
+# Restricted user: no shell, read-only SFTP without a key (from ALLOWED_IP),
+# and the identity NFS clients are mapped to.
 ARG USER_NAME=std
 ARG PUID=1000
 ARG PGID=100
@@ -43,19 +43,15 @@ RUN mkdir -p /shared && \
     chown "${ADMIN_UID}:${ADMIN_GID}" /shared && \
     chmod 755 /shared
 
-# SSH directories for both users (put authorized_keys in them).
-RUN for u in "${ADMIN_NAME}" "${USER_NAME}"; do \
-        mkdir -p "/home/$u/.ssh" && \
-        chmod 700 "/home/$u/.ssh" && \
-        chown "$u:$(id -gn "$u")" "/home/$u/.ssh"; \
-    done
+# SSH directory of the admin (put authorized_keys in it).
+RUN mkdir -p "/home/${ADMIN_NAME}/.ssh" && \
+    chmod 700 "/home/${ADMIN_NAME}/.ssh" && \
+    chown "${ADMIN_UID}:${ADMIN_GID}" "/home/${ADMIN_NAME}/.ssh"
 
 # Hardened SSH configuration. No host keys are baked into the image: they are
 # generated on first start (see entrypoint.sh).
 COPY sshd_hardening.conf /etc/ssh/sshd_config.d/00-hardening.conf
-RUN sed -i \
-        -e "s/__ADMIN_USER__/${ADMIN_NAME}/g" \
-        -e "s/__STD_USER__/${USER_NAME}/g" \
+RUN sed -i -e "s/__STD_USER__/${USER_NAME}/g" \
         /etc/ssh/sshd_config.d/00-hardening.conf && \
     chmod 644 /etc/ssh/sshd_config.d/00-hardening.conf && \
     rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub && \

@@ -5,7 +5,8 @@ Alpine container that shares games in `/shared` two ways:
 - **SSH/SFTP on port 2222** (use it with sshfs). `admin` reads and writes, `std` only reads.
 - **NFSv4 on port 2049**, read-only. Every client is mapped to `std`.
 
-Logins use SSH keys only.
+`std` needs no key and no password: its IP address must be in `ALLOWED_IP`.
+`admin` logs in with an SSH key.
 
 ## Build
 
@@ -19,6 +20,7 @@ SSH/sshfs only (no special rights needed):
 
 ```
 docker run -d --name gamefs -e NFS_ENABLED=0 \
+  -e ALLOWED_IP="192.168.1.0/24" \
   -p 2222:2222 -v ./data:/shared gamefs
 ```
 
@@ -30,7 +32,7 @@ docker run -d --name gamefs --privileged \
   -p 2222:2222 -p 2049:2049 -v ./data:/shared gamefs
 ```
 
-Then add your SSH key and mount: see the docs.
+Then mount: see the docs.
 
 ## Docs
 
@@ -45,7 +47,7 @@ Environment variables (at run time):
 | Variable | Default | Meaning |
 |---|---|---|
 | `NFS_ENABLED` | `1` | `1` runs the NFS server (needs `--privileged`), `0` for SSH only. |
-| `ALLOWED_IP` | none | NFS clients (IPs, CIDRs or hostnames, space-separated). Required with NFS. `*` allows everyone. |
+| `ALLOWED_IP` | none | Required. Who may read `/shared`, over SSH as `std` and over NFS: IPs and CIDRs, space-separated (hostnames work for NFS only). `*` allows everyone. |
 | `ADMIN_PASSWORD` | none | Admin password, used only for `sudo`. Without one, admin has no sudo. |
 | `ADMIN_PASSWORD_FILE` | none | Same, read from a file (e.g. a Docker secret). Wins over `ADMIN_PASSWORD`. |
 

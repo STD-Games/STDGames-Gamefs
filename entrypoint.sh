@@ -1,10 +1,10 @@
 #!/bin/bash
 #
 # Environment variables:
-#   ALLOWED_IP           NFS clients allowed to mount /shared (read-only):
-#                        IPs, CIDRs or hostnames, separated by spaces.
-#                        Required when NFS is enabled. Use '*' to allow
-#                        everyone, explicitly.
+#   ALLOWED_IP           Who may read /shared, without any key: over SSH as
+#                        the std user, and over NFS. IPs, CIDRs or (NFS only)
+#                        hostnames, separated by spaces. Required. Use '*' to
+#                        allow everyone, explicitly.
 #   NFS_ENABLED          1 (default) to run the NFS server, 0 for SSH/sshfs
 #                        only. NFS needs --privileged; SSH alone does not.
 #   ADMIN_PASSWORD       Admin password, used only for sudo (SSH is key-only).
@@ -21,6 +21,14 @@ source /etc/gamefs.env   # ADMIN_NAME, USER_NAME (set at build time)
 
 SHARED_DIR=/shared
 NFS_ENABLED="${NFS_ENABLED:-1}"
+
+# `read` splits on spaces without expanding '*' to file names.
+read -ra allowed <<< "${ALLOWED_IP:-}"
+[ "${#allowed[@]}" -gt 0 ] ||
+    die "ALLOWED_IP is required (IPs or CIDRs; '*' to allow everyone)"
+for client in "${allowed[@]}"; do
+    [[ "$client" =~ ^[A-Za-z0-9.:/*?_-]+$ ]] || die "invalid ALLOWED_IP entry: $client"
+done
 
 # --- Passwords -------------------------------------------------------------
 
@@ -49,25 +57,39 @@ else
 fi
 unset admin_password
 
-# The restricted user never has a password.
-printf '%s:*\n' "$USER_NAME" | chpasswd -e >/dev/null 2>&1 ||
-    die "could not unlock the $USER_NAME account"
+# The restricted user has an empty password: sshd lets it in without any key,
+# from ALLOWED_IP only (below).
+passwd -d "$USER_NAME" >/dev/null 2>&1 ||
+    die "could not empty the password of $USER_NAME"
 
 # --- SSH -------------------------------------------------------------------
 
 # authorized_keys must belong to the user (or root) and not be writable by
 # others, or sshd ignores it. A read-only bind mount cannot be fixed here.
-for user in "$ADMIN_NAME" "$USER_NAME"; do
-    keys="/home/$user/.ssh/authorized_keys"
-    if [ -f "$keys" ]; then
-        if ! { chown "$user:$(id -gn "$user")" "$keys" 2>/dev/null &&
-               chmod 600 "$keys" 2>/dev/null; }; then
-            log "WARNING: could not fix permissions of $keys (read-only mount?)"
-        fi
-    else
-        log "no $keys: $user cannot log in over SSH"
+keys="/home/$ADMIN_NAME/.ssh/authorized_keys"
+if [ -f "$keys" ]; then
+    if ! { chown "$ADMIN_NAME:$(id -gn "$ADMIN_NAME")" "$keys" 2>/dev/null &&
+           chmod 600 "$keys" 2>/dev/null; }; then
+        log "WARNING: could not fix permissions of $keys (read-only mount?)"
     fi
-done
+else
+    log "no $keys: $ADMIN_NAME cannot log in over SSH"
+fi
+
+# Who may log in: admin from anywhere (with a key), std from ALLOWED_IP.
+{
+    echo "# Written by the entrypoint from ALLOWED_IP."
+    echo "AllowUsers $ADMIN_NAME"
+    for client in "${allowed[@]}"; do
+        case "$client" in
+            # A lone IPv6 address is compared as text: a /128 is not.
+            *:*/*) ;;
+            *:*) client+=/128 ;;
+            *[!0-9./*?]*) log "WARNING: ALLOWED_IP hostname $client works for NFS only, not SSH" ;;
+        esac
+        echo "AllowUsers $USER_NAME@$client"
+    done
+} > /etc/ssh/sshd_config.d/00-allowed.conf
 
 # Host keys unique to this container, created once.
 [ -f /etc/ssh/hostkeys/ssh_host_ed25519_key ] ||
@@ -75,21 +97,18 @@ done
 [ -f /etc/ssh/hostkeys/ssh_host_rsa_key ] ||
     ssh-keygen -q -t rsa -b 4096 -N '' -C '' -f /etc/ssh/hostkeys/ssh_host_rsa_key
 
-/usr/sbin/sshd -t || die "invalid sshd configuration"
+/usr/sbin/sshd -t || die "invalid sshd configuration (bad ALLOWED_IP entry?)"
+log "$USER_NAME logs in without a key from: ${allowed[*]}"
 
 # --- NFS (v4 only, read-only) ------------------------------------------------
 
 start_nfs() {
-    [ -n "${ALLOWED_IP:-}" ] ||
-        die "ALLOWED_IP is required (IP, CIDR or hostname; '*' to allow everyone). Set NFS_ENABLED=0 for SSH only."
-
     local uid gid clients=""
     uid="$(id -u "$USER_NAME")"
     gid="$(id -g "$USER_NAME")"
 
     local client
-    for client in $ALLOWED_IP; do
-        [[ "$client" =~ ^[A-Za-z0-9.:/*?_-]+$ ]] || die "invalid ALLOWED_IP entry: $client"
+    for client in "${allowed[@]}"; do
         # Read-only, every client user mapped to $USER_NAME (no root access).
         # 'insecure' (non-privileged client ports) is harmless with all_squash.
         clients+=" ${client}(ro,sync,no_subtree_check,all_squash,anonuid=${uid},anongid=${gid},insecure,fsid=0)"
@@ -99,7 +118,7 @@ start_nfs() {
     mountpoint -q /proc/fs/nfsd || mount -t nfsd nfsd /proc/fs/nfsd ||
         die "cannot mount the nfsd filesystem (run the container with --privileged, or NFS_ENABLED=0)"
 
-    log "starting NFS server (v4 only) for: $ALLOWED_IP"
+    log "starting NFS server (v4 only) for: ${allowed[*]}"
     rpcbind
     exportfs -ra
     rpc.mountd --no-nfs-version 3

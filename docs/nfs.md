@@ -20,8 +20,9 @@ none of this.
 ## ALLOWED_IP
 
 `ALLOWED_IP` lists the clients allowed to mount: IPs, CIDRs or hostnames,
-separated by spaces. It is required when NFS is on; without it the
-container refuses to start. Use `*` to allow everyone, on purpose.
+separated by spaces. It also says who may log in as `std` over
+[SSH](sshfs.md#allowed_ip), where hostnames don't work. It is required;
+without it the container refuses to start. Use `*` to allow everyone, on purpose.
 
 ```
 docker run -d --name gamefs --privileged \
