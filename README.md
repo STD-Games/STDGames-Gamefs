@@ -14,6 +14,9 @@ Alpine container that shares games in `/shared` two ways:
 docker build -t gamefs .
 ```
 
+Or pull it: CI publishes the image to `ghcr.io/std-games/gamefs`, as `latest`
+and `sha-<commit>` on every push to `main`, and `vX.Y.Z` on a `v*` tag.
+
 ## Run
 
 SSH/sshfs only (no special rights needed):
